@@ -222,4 +222,14 @@ This repository is an academic research prototype. Its risk estimates and simula
 
 ---
 
-*Project report: “Graph Neural Networks for Wildfire Spread Prediction under Pre-Season Vegetation-Climate Feedback Dynamics in Southern France”, Spring Semester 2026.*
+---
+
+## 📄 Research Report
+
+**Graph Neural Networks for Wildfire Spread Prediction under Pre-Season Vegetation-Climate Feedback Dynamics in Southern France**
+
+Spring Semester 2026
+
+The complete research report covers the methodology, geospatial data pipeline, graph construction, GAT architecture, experimental results, benchmarking, and limitations.
+
+📥 **[View the Full Research Report (PDF)](docs/Wildfire_GNN_Project_Report.pdf)**
