@@ -56,7 +56,9 @@ def build(firms_glob, worldcover_glob, srtm_glob, era5_path, ndvi_path, bbox=(42
     lat, lon, lc, elev, slope = lat[keep], lon[keep], lc[keep], elev[keep], np.nan_to_num(slope[keep])
 
     import xarray as xr
-    u, v = F.era5_at(xr.open_dataset(era5_path), "u10", "v10", lat, lon)
+    ds = xr.open_dataset(era5_path)
+    names = ("u10", "v10") if "u10" in ds and "v10" in ds else tuple(list(ds.data_vars)[:2])
+    u, v = F.era5_at(ds, names[0], names[1], lat, lon)
     speed = np.hypot(u, v)
 
     ndvi = F.sample_raster_bands(ndvi_path, lat, lon)
