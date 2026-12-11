@@ -148,49 +148,88 @@ When the trained model was applied to all 4,040 graph nodes, the report recorded
 
 These categories are model scores from this experimental dataset, not calibrated public-safety thresholds.
 
-## Interactive fire-spread prototype
 
-The report describes a browser-based tool named `wildfire_interactive_predictor.html`. It uses precomputed GNN-driven simulations for possible ignition nodes so a user can select an ignition cell and inspect the simulated spread without running Python inference in the browser.
+## Interactive Fire-Spread Predictor
 
-The reported interface includes:
+The project includes an interactive fire-spread prediction prototype designed to demonstrate how GNN-based predictions can be used to explore possible wildfire propagation scenarios.
 
-- A selected ignition cell's land-cover, slope, wind, and NDVI profile
-- A step-by-step animated spread view with play, pause, reset, and speed controls
-- A spread timeline showing fire-front expansion
-- Evacuation-priority categories based on the simulated arrival step: Critical (within 2 steps), High (3–5), Moderate (6–10), and Low (11+)
+The planned browser-based interface allows users to select an ignition location and explore simulated fire spread using precomputed model predictions.
 
-**Repository note:** the current repository listing contains the notebooks `wildfire-gnn.ipynb` and `Test  (2).ipynb`; the HTML predictor is described in the report but is not currently present at the repository root. Add the generated HTML file (and any required supporting assets) before presenting it as a downloadable repository demo.
+The prototype is intended to demonstrate:
+- Selection of an ignition cell.
+- Visualisation of simulated fire propagation over time.
+- Inspection of the selected cell's environmental features.
+- Exploration of predicted fire-front expansion.
 
-## Repository contents
+**Demo status:** The interactive HTML prototype is not yet published in this repository. The demo will be linked here after the generated HTML file has been tested and uploaded.
+
+> This is an experimental visualisation, not a real-time wildfire forecasting or emergency-response system.
+
+## Repository Structure
 
 ```text
 Wildfire_GNN/
-├── wildfire-gnn.ipynb   # Main project notebook (review notebook cells for execution order)
-├── Test  (2).ipynb      # Additional notebook currently in the repository
-└── README.md
+│
+├── docs/
+│   └── Wildfire GNN - Project Report - KrishaD.docx.pdf
+│
+├── wildfire-gnn-pipeline.ipynb
+├── exploratory-prototype.ipynb
+├── README.md
+└── .gitkeep 
 ```
 
-The repository currently does not include a pinned `requirements.txt` or a complete data-download script. The report is the source for the methodology, experiment configuration, and results summarised here.
+### Notebooks
 
-## Running the notebooks
+| Notebook | Description |
+|---|---|
+| [Main Wildfire GNN Pipeline](wildfire-gnn-pipeline.ipynb) | End-to-end pipeline covering geospatial preprocessing, H3 graph construction, feature engineering, GAT model training, evaluation, ablation experiments, and the interactive fire-spread predictor implementation. |
+| [Exploratory Prototype](exploratory-prototype.ipynb) | Earlier exploratory experiments, initial GAT implementations, and model iterations. |
 
-The project report documents an environment based on Python 3.12, PyTorch 2.x, PyTorch Geometric, and Kaggle GPU compute (NVIDIA Tesla T4).
+The main pipeline notebook contains the comprehensive implementation. The exploratory notebook is retained separately to preserve the project's development and experimentation history.
 
-1. Open the notebook in Kaggle or another compatible Jupyter environment.
-2. Select a Python environment with compatible PyTorch and PyTorch Geometric versions. A GPU is recommended for model training; the report used a Tesla T4.
-3. Install the geospatial and modelling dependencies used by the notebook. The report's stack includes:
-   - PyTorch and PyTorch Geometric
-   - NumPy and pandas
-   - rasterio and xarray
-   - H3 (Uber)
-   - GeoPandas and SciPy (`cKDTree`)
-   - Folium and Matplotlib
-   - Google Earth Engine Python API and Copernicus Climate Data Store API for the corresponding data-acquisition steps
-4. Obtain the source datasets listed above and configure the required Google Earth Engine / Copernicus credentials if rerunning their data-acquisition steps.
-5. Update notebook data paths to match the location of your downloaded or mounted datasets.
-6. Run the notebook cells in order to construct the graph, train/evaluate the model, and generate the relevant outputs.
 
-Exact dependency versions and a fully automated setup script are not currently supplied in this repository. PyTorch Geometric installation depends on the chosen PyTorch and CUDA environment; use installation instructions compatible with your environment rather than assuming a universal command.
+## Running the Notebooks
+
+The project was developed using Python 3.12, PyTorch 2.x, and PyTorch Geometric, with GPU-based experimentation on Kaggle (NVIDIA Tesla T4).
+
+### Getting Started
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/krisha-dev/Wildfire_GNN.git
+   cd Wildfire_GNN
+   ```
+
+2. Open the notebook you want to explore:
+
+   - `wildfire-gnn-pipeline.ipynb` — Main pipeline.
+   - `exploratory-prototype.ipynb` — Earlier experiments.
+
+3. Open the notebook in Kaggle or a compatible Jupyter environment.
+
+4. Install the required libraries and configure the dataset paths used in the notebook.
+
+5. Obtain the required datasets and configure access to Google Earth Engine and Copernicus Climate Data Store wherever the data-acquisition steps require them.
+
+6. Execute the notebook cells in their intended order.
+
+### Dependencies
+
+The project uses the following libraries and tools:
+
+- PyTorch and PyTorch Geometric
+- NumPy and Pandas
+- GeoPandas and SciPy
+- Rasterio and Xarray
+- H3
+- Scikit-learn
+- Matplotlib and Folium
+- Google Earth Engine Python API
+- Copernicus Climate Data Store API
+
+**Note:** A pinned `requirements.txt` and fully automated environment setup are not yet available. Installation commands and package versions should be matched to the selected Python, PyTorch, and CUDA environment.
 
 ## Limitations and next steps
 
@@ -204,11 +243,33 @@ The report identifies several limitations that are important when interpreting t
 
 Proposed next steps include re-exporting properly sorted NDVI composites, sampling features in the period before each individual fire event, adding ERA5 temperature and dewpoint for a Fire Weather Index, using a chronological evaluation split, quantifying prediction uncertainty, and exploring a dynamic spatiotemporal GNN.
 
-## Reproducibility and responsible use
+## Reproducibility and Responsible Use
 
-The report describes an open-data pipeline using NASA FIRMS, ESA WorldCover, SRTM, MODIS, and ERA5, with model development in Python and PyTorch Geometric. Reproducing the published metrics requires the same preprocessing decisions, graph construction, split, random seed, and model configuration. Results may differ with changed data versions, sampling, software versions, or random seeds.
+The project uses publicly available geospatial and environmental datasets, including NASA FIRMS, ESA WorldCover, SRTM, MODIS NDVI, and ERA5.
 
-This repository is an academic research prototype. Its risk estimates and simulated spread are not validated for operational deployment, evacuation decisions, or emergency response. Use only as an experimental demonstration and consult qualified authorities for real-world fire information.
+The reported experimental results are based on the preprocessing pipeline, H3 graph construction, model configuration, and train/validation/test split documented in the research report.
+
+The reported training configuration uses random seed 99 and a stratified 60/20/20 split. Reproducing the reported metrics requires consistent data versions, preprocessing decisions, graph construction, and software environments.
+
+### Current Research Limitations
+
+- The exported NDVI composites contain duplicated temporal values, limiting the usefulness of the intended vegetation-trend features.
+- Historical fire labels and 2022 NDVI features are not temporally aligned.
+- The evaluation uses a random stratified split rather than a chronological holdout.
+- The CNN baseline was not fully trained and evaluated at the final model version.
+- The spatial representation uses H3 Resolution 7, which may be too coarse for highly localised fire-spread applications.
+
+### Proposed Research Improvements
+
+- Correct temporal sorting in the Google Earth Engine NDVI export.
+- Align environmental features with individual fire-event periods.
+- Introduce chronological training and evaluation.
+- Complete the CNN baseline evaluation.
+- Explore uncertainty estimation and dynamic spatiotemporal graph models.
+
+These are proposed improvements and should not be interpreted as completed implementations.
+
+> This project is an academic research prototype. Its predictions and simulated spread scenarios have not been validated for operational wildfire forecasting, evacuation planning, or emergency response.
 
 ## References and data portals
 
@@ -224,12 +285,14 @@ This repository is an academic research prototype. Its risk estimates and simula
 
 ---
 
-## 📄 Research Report
+
+## Research Report
 
 **Graph Neural Networks for Wildfire Spread Prediction under Pre-Season Vegetation-Climate Feedback Dynamics in Southern France**
 
 Spring Semester 2026
 
-The complete research report covers the methodology, geospatial data pipeline, graph construction, GAT architecture, experimental results, benchmarking, and limitations.
+The complete research report covers the methodology, geospatial data pipeline, H3 graph construction, Graph Attention Network architecture, experimental results, baseline comparisons, and research limitations.
 
-📥 **[View the Full Research Report (PDF)](docs/Wildfire_GNN_Project_Report.pdf)**
+📄 **[Read the Full Research Report (PDF)](docs/Wildfire%20GNN%20-%20Project%20Report%20-%20KrishaD.docx.pdf)**
+
