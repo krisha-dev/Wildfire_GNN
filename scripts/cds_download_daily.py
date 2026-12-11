@@ -30,21 +30,33 @@ ap.add_argument("--end-year", type=int, default=2025)
 ap.add_argument("--area", type=float, nargs=4, default=[46.0, -2.0, 42.0, 8.0], help="N W S E")
 ap.add_argument("--workdir", default="era5_daily_parts")
 ap.add_argument("--out", default="era5_daily.nc")
+ap.add_argument("--vars", nargs="*", default=None, choices=[v[0] for v in VARS],
+                help="download only these variables (for running several processes in parallel); no merge")
+ap.add_argument("--merge-only", action="store_true", help="skip downloading, just merge the parts into --out")
 a = ap.parse_args()
 
 work = Path(a.workdir); work.mkdir(exist_ok=True)
-client = cdsapi.Client()
-for name, cds_var, stat in VARS:
-    for year in range(a.start_year, a.end_year + 1):
-        f = work / f"{name}_{year}.nc"
-        if f.exists():
+if not a.merge_only:
+    client = cdsapi.Client()
+    for name, cds_var, stat in VARS:
+        if a.vars is not None and name not in a.vars:
             continue
-        client.retrieve(DATASET, {
-            "product_type": "reanalysis", "variable": [cds_var], "year": str(year),
-            "month": [f"{m:02d}" for m in range(1, 13)], "day": [f"{d:02d}" for d in range(1, 32)],
-            "daily_statistic": stat, "time_zone": "utc+00:00", "frequency": "1_hourly",
-            "area": a.area, "data_format": "netcdf", "download_format": "unarchived"}, str(f))
+        for year in range(a.start_year, a.end_year + 1):
+            f = work / f"{name}_{year}.nc"
+            if f.exists():
+                continue
+            client.retrieve(DATASET, {
+                "product_type": "reanalysis", "variable": [cds_var], "year": str(year),
+                "month": [f"{m:02d}" for m in range(1, 13)], "day": [f"{d:02d}" for d in range(1, 32)],
+                "daily_statistic": stat, "time_zone": "utc+00:00", "frequency": "1_hourly",
+                "area": a.area, "data_format": "netcdf", "download_format": "unarchived"}, str(f))
+    if a.vars is not None:
+        print("Subset downloaded. Run again with --merge-only once every variable is finished.")
+        raise SystemExit(0)
 
+missing = [f"{n}_{y}.nc" for n, _, _ in VARS for y in range(a.start_year, a.end_year + 1) if not (work / f"{n}_{y}.nc").exists()]
+if missing:
+    raise SystemExit(f"Cannot merge yet, {len(missing)} files missing, e.g. {missing[:3]}")
 merged = []
 for name, _, _ in VARS:
     parts = []

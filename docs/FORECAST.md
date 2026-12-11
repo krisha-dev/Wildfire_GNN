@@ -41,8 +41,10 @@ The key questions: does weather beat climatology, and does the graph beat gradie
 
 ## Run
 ```bash
-python scripts/cds_download_daily.py --start-year 2001 --end-year 2025 --out era5_daily.nc   # needs a CDS account
+# weather: two hourly ERA5 requests per year (the daily-statistics dataset only allows one queued request at a time)
+bash scripts/run_parallel_download.sh        # needs a CDS account/key; takes hours; writes era5_daily.nc
 python -m wildfire_gnn.forecast.run --graph graph.npz --firms 'data/firms/*.csv' --weather era5_daily.nc \
     --srtm 'data/srtm/*.tif' --out results/forecast.json
 ```
+`scripts/cds_download_daily.py` is the slower daily-statistics alternative (one request at a time, ~12 minutes each).
 Kaggle: `notebooks/kaggle_forecast_runner.ipynb`.

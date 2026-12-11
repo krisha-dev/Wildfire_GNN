@@ -9,3 +9,4 @@ data/
 era5_daily_parts/
 *.nc
 *.log
+era5_hourly_parts/
