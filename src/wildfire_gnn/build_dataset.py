@@ -22,18 +22,25 @@ from .graph import build_h3_grid, cell_centres, edge_features, h3_edge_index
 LC_CLASSES = [10, 20, 30, 40, 50, 60, 80, 90]
 
 
-def _first_valid(tifs, lats, lons, band, bad=(0,)):
+def _first_valid(tifs, lats, lons, band, bad=(0,), label=""):
+    """First valid value per point across tiles. Only points inside a tile's bounds are read from it
+    (reading outside points one by one was the main cost), and progress is printed."""
     import rasterio
     out = np.full(len(lats), np.nan)
-    for tif in tifs:
+    for k, tif in enumerate(tifs):
         todo = np.isnan(out)
         if not todo.any():
             break
         with rasterio.open(tif) as src:
-            v = np.array([r[0] for r in src.sample(list(zip(lons[todo], lats[todo])), indexes=band)], dtype=float)
+            b = src.bounds
+            inside = todo & (lons >= b.left) & (lons <= b.right) & (lats >= b.bottom) & (lats <= b.top)
+            if not inside.any():
+                continue
+            idx = np.where(inside)[0]
+            v = np.array([r[0] for r in src.sample(list(zip(lons[idx], lats[idx])), indexes=band)], dtype=float)
         ok = ~np.isin(v, bad) & ~np.isnan(v)
-        idx = np.where(todo)[0][ok]
-        out[idx] = v[ok]
+        out[idx[ok]] = v[ok]
+        print(f"  {label} tile {k + 1}/{len(tifs)}: {int(inside.sum())} points, {int((~np.isnan(out)).sum())}/{len(out)} filled", flush=True)
     return out
 
 
@@ -46,9 +53,9 @@ def build(firms_glob, worldcover_glob, srtm_glob, era5_path, ndvi_path, bbox=(42
           min_conf=30, year_range=None, require_type=0):
     hex_ids = build_h3_grid(*bbox, res=res)
     lat, lon = cell_centres(hex_ids)
-    lc = _first_valid(sorted(glob.glob(worldcover_glob)), lat, lon, 1)
-    elev = _first_valid(sorted(glob.glob(srtm_glob)), lat, lon, 1, bad=())     # sea level (0 m) is valid
-    slope = _first_valid(sorted(glob.glob(srtm_glob)), lat, lon, 2, bad=())
+    lc = _first_valid(sorted(glob.glob(worldcover_glob)), lat, lon, 1, label="landcover")
+    elev = _first_valid(sorted(glob.glob(srtm_glob)), lat, lon, 1, bad=(), label="elevation")     # sea level (0 m) is valid
+    slope = _first_valid(sorted(glob.glob(srtm_glob)), lat, lon, 2, bad=(), label="slope")
 
     # drop cells with no land-cover value (open sea outside the tiles)
     keep = ~np.isnan(lc) & ~np.isnan(elev)
@@ -61,6 +68,7 @@ def build(firms_glob, worldcover_glob, srtm_glob, era5_path, ndvi_path, bbox=(42
     u, v = F.era5_at(ds, names[0], names[1], lat, lon)
     speed = np.hypot(u, v)
 
+    print("sampling NDVI bands...", flush=True)
     ndvi = F.sample_raster_bands(ndvi_path, lat, lon)
     F.check_bands_distinct(ndvi)               # fails loudly if the temporal bands are identical
     ndvi = np.where(np.isnan(ndvi), np.nanmedian(ndvi, axis=0, keepdims=True), ndvi)
