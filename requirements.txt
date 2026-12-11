@@ -1,0 +1,14 @@
+# Core (versions tested: Python 3.12; see pyproject.toml for the authoritative list)
+numpy
+pandas
+scipy
+scikit-learn
+h3>=4
+torch>=2.1
+torch_geometric>=2.4
+rasterio
+xarray
+netcdf4
+pytest
+# Optional: Google Earth Engine export script
+# earthengine-api

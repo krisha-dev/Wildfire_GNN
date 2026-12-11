@@ -6,6 +6,14 @@ The project also describes a browser-based prototype for exploring simulated fir
 
 > **Research prototype, not an operational fire-warning system.** Predictions and evacuation-priority categories are experimental outputs and must not be used for real-world emergency decisions. The model has important data and validation limitations, documented below.
 
+> **Status: correctness pass in progress (v0.2).** An audit of the original notebook found issues that change the
+> numbers below: the 4,040-node graph covered only ~5.7% of the 71,268 res-7 H3 cells and its edges were nearest-neighbour
+> links on lat/lon degrees rather than true H3 neighbours; the "six NDVI timesteps" were identical because of a band-indexing
+> bug in the extraction loop (not only the GEE export order); and the random split leaks spatially. The headline results,
+> baseline numbers and ablations in this README come from the original run and are **not yet reproduced** by the code in
+> this repo (the saved notebook output shows test AUC 0.7907). See [docs/PHASE1_CHANGES.md](docs/PHASE1_CHANGES.md) for
+> the fixes (`src/wildfire_gnn/`, tested with `pytest`) and the commands that will regenerate every number as `results/*.json`.
+
 ## Project at a glance
 
 - **Study area:** Southern France (42°N–46°N, 2°W–8°E)
@@ -169,14 +177,15 @@ The prototype is intended to demonstrate:
 
 ```text
 Wildfire_GNN/
-│
-├── docs/
-│   └── Wildfire GNN - Project Report - KrishaD.docx.pdf
-│
-├── wildfire-gnn-pipeline.ipynb
-├── exploratory-prototype.ipynb
-├── README.md
-└── .gitkeep 
+├── src/wildfire_gnn/        graph, splits, metrics, models, baselines, experiment runner, dataset builder
+├── tests/                   pytest suite on synthetic data (graph adjacency, leakage, NDVI bug, metrics)
+├── scripts/                 gee_ndvi_export.py (sorted, named NDVI bands)
+├── docs/                    project report PDF, PHASE1_CHANGES.md
+├── results/                 metrics JSON written by `python -m wildfire_gnn.run`
+├── wildfire-gnn-pipeline.ipynb   original pipeline (legacy; superseded by src/)
+├── exploratory-prototype.ipynb   early experiments
+├── pyproject.toml, requirements.txt
+└── README.md
 ```
 
 ### Notebooks
@@ -235,7 +244,7 @@ The project uses the following libraries and tools:
 
 The report identifies several limitations that are important when interpreting the results:
 
-1. **Duplicated NDVI composites.** The six exported NDVI bands contain identical values. The report attributes this to the Google Earth Engine export not sorting the image collection by `system:time_start` before `.toBands()`. As a result, the NDVI trend and acceleration features have zero variance and the intended temporal trajectory is not properly represented.
+1. **Duplicated NDVI composites.** The six exported NDVI bands contain identical values. The report attributes this to the Google Earth Engine export not sorting the image collection by `system:time_start` before `.toBands()`. The notebook's extraction loop also never passed the band index to `rasterio`'s `sample`, so every "timestep" read band 1; this is fixed in `features.sample_raster_bands`, and the GEE script now sorts too. As a result, the NDVI trend and acceleration features have zero variance and the intended temporal trajectory is not properly represented.
 2. **Fire-label / feature time mismatch.** Fire labels span 2001–2026, while the NDVI features describe the 2022 fire-season window. For many historical labels, those vegetation features are not contemporaneous with the fire event.
 3. **Random rather than temporal split.** The 60/20/20 stratified split does not test the stricter deployment scenario of training on earlier years and evaluating on later years.
 4. **Incomplete CNN baseline evaluation.** The report states that the CNN baseline was not fully trained/evaluated at the final model version.
