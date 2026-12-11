@@ -87,7 +87,7 @@ def build(firms_glob, worldcover_glob, srtm_glob, era5_path, ndvi_path, bbox=(42
     ef = edge_features(lat, lon, elev, u, v, ei)
     ea = np.column_stack([ef["conductance"], ef["wind_align"], ef["slope_grad"], ef["dist_km"]])
     return dict(x=x, y=y, edge_index=ei, edge_attr=ef["conductance"][:, None], edge_attr_full=ea,
-                hex_ids=np.array(hex_ids), lat=lat, lon=lon)
+                hex_ids=np.array(hex_ids), lat=lat, lon=lon, elevation_m=elev.astype(np.float32))
 
 
 def main():

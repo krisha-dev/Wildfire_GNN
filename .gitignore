@@ -6,3 +6,6 @@ __pycache__/
 data/
 .venv/
 .DS_Store
+era5_daily_parts/
+*.nc
+*.log
