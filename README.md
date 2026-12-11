@@ -6,16 +6,22 @@ The project also describes a browser-based prototype for exploring simulated fir
 
 > **Research prototype, not an operational fire-warning system.** Predictions and evacuation-priority categories are experimental outputs and must not be used for real-world emergency decisions. The model has important data and validation limitations, documented below.
 
+> **v0.2: results re-generated with a corrected pipeline.** An audit of the original notebook found a graph that covered
+> only ~5.7% of the H3 cells with non-adjacent "neighbour" edges, six identical NDVI "timesteps" (a band-indexing bug), and a
+> leaky random split. Everything below now comes from `src/wildfire_gnn/` and `results/*.json` (see
+> [docs/PHASE1_CHANGES.md](docs/PHASE1_CHANGES.md)). The earlier headline (test AUC 0.8142) and baseline table were from
+> the original run, could not be reproduced, and have been replaced.
+
 ## Project at a glance
 
 - **Study area:** Southern France (42°N–46°N, 2°W–8°E)
 - **Fire observations:** 37,412 filtered NASA FIRMS MODIS C6.1 detections, 2001–May 2026
 - **Spatial representation:** Uber H3, Resolution 7
-- **Graph size:** 4,040 nodes and 24,240 directed edges
+- **Graph size:** 48,438 land cells (res-7 H3 grid, sea cells dropped) and 288,628 directed neighbour edges
 - **Model:** Four-layer Graph Attention Network implemented with PyTorch Geometric
 - **Node features:** 23 dimensions
 - **Edge features:** One physics-informed wind/slope conductance value
-- **Held-out test AUC-ROC:** 0.8142
+- **Held-out test AUC-ROC (spatial split, GAT):** 0.749 ± 0.009; best model GraphSAGE / GAT without edge weights, about 0.76
 
 ## Why use a graph?
 
@@ -48,13 +54,13 @@ The FIRMS data were filtered to the study-area bounding box and a minimum confid
 
 ### Spatial graph
 
-The study region is discretised with Uber H3 at Resolution 7. Each cell covers approximately 5.16 km² on average. The graph contains:
+The study region is filled completely with Uber H3 Resolution 7 cells (about 5.16 km² each; 71,268 cells in the bounding box). Cells with no land-cover value (open sea) are dropped, leaving:
 
-- 4,040 H3 cells (nodes)
-- 24,240 directed spatial edges
-- Average node degree: 6
+- 48,438 H3 cells (nodes)
+- 288,628 directed spatial edges
+- Average node degree: about 6 (lower along coasts and borders)
 
-A SciPy `cKDTree` is used to identify the six neighbouring cell centroids for each node after excluding the node itself.
+Edges connect true H3 ring-1 neighbours (`h3.grid_ring(cell, 1)`), so every edge joins two adjacent hexagons of equal length. (The original notebook sampled the area every 0.1°, kept only ~4,000 cells, and linked nearest neighbours on lat/lon degrees; see `docs/PHASE1_CHANGES.md`.)
 
 ### Node features
 
@@ -79,7 +85,7 @@ Each directed edge receives a conductance weight based on:
 
 The combined edge weight is normalised to the range `[0.1, 2.0]` and supplied to the GAT layers as an edge attribute.
 
-## Model architecture
+## Model architecture (original notebook, legacy)
 
 The model is a four-layer Graph Attention Network built with PyTorch Geometric. Edge attributes are included in the attention computation at every layer.
 
@@ -92,7 +98,7 @@ The model is a four-layer Graph Attention Network built with PyTorch Geometric. 
 
 ELU activations and dropout (`0.2`) are used between the layers. The model has approximately 1.35 million trainable parameters. Four message-passing layers allow each node to aggregate information from up to four graph hops.
 
-### Training configuration
+### Training configuration (original notebook, legacy)
 
 | Setting | Value |
 |---|---|
@@ -112,42 +118,54 @@ The report records 2,424 training nodes, 808 validation nodes, and 808 test node
 
 ## Results
 
-The full WildfireGAT model achieved the following results on the held-out test set:
+Task: for each hexagon, predict whether any fire was detected there between 2001 and 2026 (12.4% of cells). Models see only
+the 23 static features. Each model is trained with 3 random seeds on the same split; early stopping and the decision
+threshold use validation data only, and test is evaluated once. ± is the spread over seeds (one fixed data split, so it does
+not include split-to-split variation; gradient boosting and logistic regression are deterministic).
 
-| Metric | Probability threshold 0.50 | Optimised threshold 0.284 |
-|---|---:|---:|
-| Test AUC-ROC | **0.8142** | **0.8142** |
-| Average precision (PR-AUC) | 0.3850 | 0.3850 |
-| F1-score | 0.4412 | **0.5284** |
-| Recall / sensitivity | 0.6515 | **0.7818** |
-| False-negative rate | 0.3485 | **0.2182** |
+- **Random split** (the original protocol): random 60/20/20 split of cells. Optimistic, because a test cell's neighbours are usually in training.
+- **Spatial split** (fair): whole H3 blocks (res 4) are held out, and training cells within 2 hops of held-out cells are removed.
 
-The optimised threshold was selected to maximise F1 on the validation process described in the report. A lower threshold increases recall, which is relevant when missed burned cells are costly, but it also increases false positives.
+**Spatial split** (48,438 nodes, 288,628 edges, burned share 12.4%, test = 9,674 nodes, 3 seeds)
 
-### Baseline comparison
+| Model | AUC-ROC | PR-AUC | Recall in top 10% of cells | Brier |
+|---|---:|---:|---:|---:|
+| Logistic regression | 0.622 ± 0.000 | 0.188 | 0.200 | 0.210 |
+| Gradient boosting | 0.697 ± 0.000 | 0.231 | 0.207 | 0.160 |
+| Gradient boosting + neighbour mean | 0.737 ± 0.000 | 0.277 | 0.268 | 0.149 |
+| MLP (no graph) | 0.635 ± 0.002 | 0.193 | 0.207 | 0.204 |
+| GCN | 0.650 ± 0.080 | 0.217 | 0.205 | 0.301 |
+| GraphSAGE | 0.758 ± 0.001 | 0.322 | 0.286 | 0.168 |
+| GAT (no edge weights) | 0.759 ± 0.006 | 0.317 | 0.286 | 0.173 |
+| GAT + wind/slope edge weights | 0.749 ± 0.009 | 0.295 | 0.260 | 0.163 |
 
-| Model | Spatial representation | Edge weights | Test AUC-ROC |
-|---|---|---|---:|
-| Logistic regression | Tabular / no spatial graph | None | 0.5824 |
-| CNN | Orthogonal pixel grid | Isotropic | 0.6680 |
-| GraphSAGE | Spatial graph | Uniform / unweighted | 0.7315 |
-| **WildfireGAT** | **H3 hexagonal graph** | **Physics-informed** | **0.8142** |
+**Random split** (48,438 nodes, 288,628 edges, burned share 12.4%, test = 9,688 nodes, 3 seeds)
 
-The report notes that the CNN baseline implementation was not fully trained and evaluated at the final model version, so that comparison should be interpreted cautiously.
+| Model | AUC-ROC | PR-AUC | Recall in top 10% of cells | Brier |
+|---|---:|---:|---:|---:|
+| Logistic regression | 0.667 ± 0.000 | 0.241 | 0.241 | 0.230 |
+| Gradient boosting | 0.802 ± 0.000 | 0.392 | 0.356 | 0.175 |
+| Gradient boosting + neighbour mean | 0.805 ± 0.000 | 0.408 | 0.374 | 0.171 |
+| MLP (no graph) | 0.743 ± 0.001 | 0.308 | 0.299 | 0.211 |
+| GCN | 0.775 ± 0.002 | 0.339 | 0.324 | 0.203 |
+| GraphSAGE | 0.788 ± 0.001 | 0.362 | 0.335 | 0.193 |
+| GAT (no edge weights) | 0.790 ± 0.002 | 0.374 | 0.349 | 0.184 |
+| GAT + wind/slope edge weights | 0.787 ± 0.003 | 0.374 | 0.345 | 0.187 |
 
-### Risk-score distribution
 
-When the trained model was applied to all 4,040 graph nodes, the report recorded this distribution:
+### What the results say
 
-| Risk category | Score range | Nodes | Share |
-|---|---:|---:|---:|
-| High | `> 70%` | 372 | 9.2% |
-| Medium-high | `50–70%` | 798 | 19.8% |
-| Medium | `30–50%` | 1,119 | 27.7% |
-| Low | `< 30%` | 1,751 | 43.3% |
+1. **The fair test scores about 0.04–0.05 AUC lower than the random split for graph models and about 0.10 lower for gradient boosting** (0.802 → 0.697). Much of the old score was spatial leakage, and tabular models benefited from it most.
+2. **Neighbour information helps on unseen regions.** On the spatial split GraphSAGE and GAT (AUC ≈ 0.75–0.76) beat gradient boosting on the cell's own features (0.697) and a plain MLP (0.635), and still edge out gradient boosting given neighbour averages (0.737).
+3. **On the random split, gradient boosting with neighbour averages (0.805) is as good as or better than every GNN.** A graph model is not automatically better on this task.
+4. **The wind/slope edge weighting shows no measurable benefit.** GAT with edge weights is 0.749 vs 0.759 without on the spatial split, and 0.787 vs 0.790 on the random split. Differences this small are within noise for a single split.
+5. **Absolute skill is modest.** Flagging the 10% highest-risk cells catches about 29% of burned cells (about 2.9× chance); PR-AUC 0.32 against a 12.4% base rate.
+6. **Probabilities are not calibrated.** Class weighting inflates scores, so the 0–1 outputs are rankings, not likelihoods (calibration error 0.2–0.3). Do not read them as percentages.
+7. GCN is unstable on the spatial split (AUC 0.650 ± 0.080 over seeds).
 
-These categories are model scores from this experimental dataset, not calibrated public-safety thresholds.
+The label is a 25-year "ever burned" flag, while the features come from 2022 (NDVI) and 2018–2022 (wind). The model therefore maps long-term fire-prone areas, not next-week risk. Next steps (temporal labels, dynamic weather, fire-weather index, chronological split) are listed below and in the project plan.
 
+> The sections **Model architecture** and **Training configuration** below describe the original 4-layer, 1.35M-parameter model. The results above use a smaller GAT (3 layers, 32 hidden units × 4 heads, about 21k parameters, AdamW, lr 5e-3, class-weighted cross-entropy), which is what `src/wildfire_gnn/models.py` defines.
 
 ## Interactive Fire-Spread Predictor
 
@@ -169,14 +187,15 @@ The prototype is intended to demonstrate:
 
 ```text
 Wildfire_GNN/
-│
-├── docs/
-│   └── Wildfire GNN - Project Report - KrishaD.docx.pdf
-│
-├── wildfire-gnn-pipeline.ipynb
-├── exploratory-prototype.ipynb
-├── README.md
-└── .gitkeep 
+├── src/wildfire_gnn/        graph, splits, metrics, models, baselines, experiment runner, dataset builder
+├── tests/                   pytest suite on synthetic data (graph adjacency, leakage, NDVI bug, metrics)
+├── scripts/                 gee_ndvi_export.py (sorted, named NDVI bands)
+├── docs/                    project report PDF, PHASE1_CHANGES.md
+├── results/                 metrics JSON written by `python -m wildfire_gnn.run`
+├── wildfire-gnn-pipeline.ipynb   original pipeline (legacy; superseded by src/)
+├── exploratory-prototype.ipynb   early experiments
+├── pyproject.toml, requirements.txt
+└── README.md
 ```
 
 ### Notebooks
@@ -235,7 +254,7 @@ The project uses the following libraries and tools:
 
 The report identifies several limitations that are important when interpreting the results:
 
-1. **Duplicated NDVI composites.** The six exported NDVI bands contain identical values. The report attributes this to the Google Earth Engine export not sorting the image collection by `system:time_start` before `.toBands()`. As a result, the NDVI trend and acceleration features have zero variance and the intended temporal trajectory is not properly represented.
+1. **Duplicated NDVI composites.** The six exported NDVI bands contain identical values. The report attributes this to the Google Earth Engine export not sorting the image collection by `system:time_start` before `.toBands()`. The notebook's extraction loop also never passed the band index to `rasterio`'s `sample`, so every "timestep" read band 1; this is fixed in `features.sample_raster_bands`, and the GEE script now sorts too. As a result, the NDVI trend and acceleration features have zero variance and the intended temporal trajectory is not properly represented.
 2. **Fire-label / feature time mismatch.** Fire labels span 2001–2026, while the NDVI features describe the 2022 fire-season window. For many historical labels, those vegetation features are not contemporaneous with the fire event.
 3. **Random rather than temporal split.** The 60/20/20 stratified split does not test the stricter deployment scenario of training on earlier years and evaluating on later years.
 4. **Incomplete CNN baseline evaluation.** The report states that the CNN baseline was not fully trained/evaluated at the final model version.
