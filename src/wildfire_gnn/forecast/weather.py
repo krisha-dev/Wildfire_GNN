@@ -59,8 +59,11 @@ class DailyWeather:
         ds = ds.sel({time: slice(str(start), str(end))})
         got = pd.to_datetime(ds[time].values).normalize()
         want = pd.date_range(start, end, freq="D")
-        if len(got) != len(want) or not (got == want).all():
-            raise ValueError(f"weather must be one value per day from {start} to {end}: got {len(got)} days, need {len(want)}")
+        if not got.isin(want).all() or got.duplicated().any():
+            raise ValueError(f"weather has days outside {start}..{end} or duplicates")
+        if len(got) < len(want):  # seasonal file (e.g. Apr-Sep only): missing days become NaN, then filled with the mean
+            print(f"weather covers {len(got)} of {len(want)} days; the rest are filled (use months that sit inside covered seasons)")
+            ds = ds.assign_coords({time: got}).reindex({time: want})
         grid = lambda n: ds[n].transpose(time, lat_n, lon_n).values.astype(np.float32)
         stack = derive_features(grid("tmax"), grid("d2m"), grid("u10"), grid("v10"), grid("tp"))
         T, Y, X, F = stack.shape

@@ -63,11 +63,11 @@ def test_precip_and_dry_day_features():
     assert (f[..., ix["vpd"]] >= 0).all()
 
 
-def test_weather_must_be_daily_and_complete(world):
+def test_weather_allows_seasonal_gaps(world):
     fd, ds = world
-    bad = ds.isel(time=slice(0, 100))
-    with pytest.raises(ValueError):
-        weather.DailyWeather(bad, fd.lat, fd.lon, "2001-01-01", "2012-12-31")
+    seasonal = ds.sel(time=ds.time.dt.month.isin(range(4, 10)))
+    w = weather.DailyWeather(seasonal, fd.lat, fd.lon, "2001-01-01", "2012-12-31")  # gaps are filled, not fatal
+    assert w.n_days == len(pd.date_range("2001-01-01", "2012-12-31"))
 
 
 def test_splits_are_chronological_with_gap(world):

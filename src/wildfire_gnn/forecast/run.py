@@ -84,10 +84,12 @@ def main():
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--stride-train", type=int, default=3)
     ap.add_argument("--models", nargs="*", default=["sage", "gat_noedge", "gat"])
+    ap.add_argument("--train", type=int, nargs=2, default=[2002, 2016]); ap.add_argument("--val", type=int, nargs=2, default=[2017, 2019])
+    ap.add_argument("--test", type=int, nargs=2, default=[2020, 2025], help="first/last year of each split")
     ap.add_argument("--out", default="results/forecast.json")
     a = ap.parse_args()
     fd = build_forecast_data(a.graph, a.firms, a.weather, a.srtm, a.start, a.end, a.horizon, tuple(a.months))
-    sp = fd.make_splits(stride_train=a.stride_train)
+    sp = fd.make_splits(train=tuple(a.train), val=tuple(a.val), test=tuple(a.test), stride_train=a.stride_train)
     print({k: len(v) for k, v in sp.items()}, "days;", "fire-cells/day (train):",
           round(float(np.mean([fd.y(t).sum() for t in sp["train"][::10]])), 1))
     run_forecast(fd, sp, tuple(range(a.gbm_seeds)), tuple(range(a.gnn_seeds)), tuple(a.models), a.epochs, a.out)
